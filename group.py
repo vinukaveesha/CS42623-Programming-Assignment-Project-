@@ -1,12 +1,3 @@
-"""Group bookkeeping.
-
-IMPORTANT: a Group object is a *view* assembled by the Simulator each step
-purely for logging and visualization. Nodes never read it to make decisions --
-that would violate the no-central-coordination rule. It is rebuilt every step
-from the nodes' own `group_id` / role fields.
-"""
-
-
 class Group:
     def __init__(self, group_id):
         self.group_id = group_id
@@ -18,7 +9,6 @@ class Group:
         return [n for n in self.members if n.alive]
 
     def majority(self):
-        """Majority of currently-alive members (5->3, 4->3, 3->2, 2->2, 1->1)."""
         alive = len(self.alive_members())
         return alive // 2 + 1 if alive else 0
 

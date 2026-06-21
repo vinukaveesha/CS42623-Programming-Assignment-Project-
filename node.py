@@ -1,16 +1,3 @@
-"""The Node class.
-
-THE GOLDEN RULE OF THIS FILE: a node makes every decision using ONLY
-  * its own fields, and
-  * the messages currently in its own inbox, and
-  * its local neighbor table (built purely from received messages).
-
-A node NEVER reads the global node list, never sorts all nodes by energy, and
-never peeks at another node's private state. The only way it learns about other
-nodes is by receiving messages. The `Network` object passed into `process()` is
-just the radio/wire: it carries messages and enforces range + energy cost.
-"""
-
 import math
 
 from raft_state import RaftState
@@ -26,9 +13,9 @@ from messages import (
     HeartbeatResponseMessage,
 )
 
-# ---- Group-formation tuning constants (easy to change) ----------------------
+# Group-formation tuning constants
 # A node's formation timer is inversely proportional to its energy: higher
-# energy -> shorter timer -> declares leadership first (LEACH-style).
+# energy -> shorter timer -> declares leadership first.
 FORMATION_CONST = 400   # bigger -> longer formation timers overall
 DISCOVERY_STEPS = 2     # steps reserved up-front so neighbor tables fill in
 FORMATION_JITTER = 2    # random jitter (0..JITTER) added to break ties
@@ -41,7 +28,7 @@ def euclidean(ax, ay, bx, by):
 class Node:
     def __init__(self, node_id, x, y, energy, comm_range,
                  heartbeat_interval, et_min, et_max, rng):
-        # ---- identity / physical state ----
+        # identity / physical state
         self.id = node_id
         self.x = float(x)
         self.y = float(y)
@@ -50,13 +37,13 @@ class Node:
         self.comm_range = comm_range
         self.rng = rng
 
-        # ---- messaging ----
+        # messaging
         self.inbox = []        # messages to process THIS step
         self._pending = []     # messages delivered to us, become inbox NEXT step
         self.neighbors = {}    # id -> (x, y, energy)  (in-range nodes only)
         self.events = []       # human-readable actions this step (for the log)
 
-        # ---- group / formation state ----
+        # group / formation state
         self.group_id = None
         self.hello_sent = False
         self.formation_timer = None   # steps remaining until self-election
@@ -67,7 +54,7 @@ class Node:
         # SYMMETRIC tie-break so two simultaneous leaders never both step down.
         self.announce_energy = self.energy
 
-        # ---- Raft state ----
+        # Raft state
         self.state = RaftState.FOLLOWER
         self.current_term = 0
         self.voted_for = None
@@ -79,24 +66,22 @@ class Node:
         self.election_timeout = rng.randint(et_min, et_max)
         self.votes_received = set()
 
-        # ---- group roster bookkeeping (all learned from messages) ----
+        # group roster bookkeeping (all learned from messages)
         self.group_members = set()      # ids this node believes are in its group
         self.member_last_seen = {}      # leader: id -> last step we heard from it
         self.last_heartbeat_sent = -10 ** 9
 
-        # ---- election bookkeeping ----
+        # election bookkeeping
         self.election_member_set = None  # voters counted for this election's majority
         self.vote_responders = set()     # who answered our REQUEST_VOTE last round
 
-    # =====================================================================
-    #  MAIN PER-STEP ENTRY POINT
-    # =====================================================================
+
     def process(self, step, net):
-        """Process inbox + check all timers. Called once per simulation step."""
+    
         if not self.alive:
             return
 
-        # (1) react to everything in our inbox, then clear it
+        # react to everything in our inbox, then clear it
         messages = self.inbox
         self.inbox = []
         for m in messages:
@@ -105,7 +90,7 @@ class Node:
         if not self.alive:        # we may have died while sending replies
             return
 
-        # (2) neighbor discovery: broadcast a single HELLO at the very start
+        # neighbor discovery: broadcast a single HELLO at the very start
         if not self.hello_sent:
             net.broadcast(self, lambda to_id: HelloMessage(
                 sender_id=self.id, x=self.x, y=self.y, energy=self.energy))
@@ -115,7 +100,7 @@ class Node:
                                     + math.ceil(FORMATION_CONST / max(self.energy, 1))
                                     + self.rng.randint(0, FORMATION_JITTER))
 
-        # (3) formation timer (only while still ungrouped)
+        # formation timer (only while still ungrouped)
         if self.group_id is None and self.formation_timer is not None:
             self.formation_timer -= 1
             if self.formation_timer <= 0 and not self.joined:
@@ -124,7 +109,7 @@ class Node:
         if not self.alive:
             return
 
-        # (4) Raft timers (only once we belong to a group)
+        # Raft timers (only once we belong to a group)
         if self.group_id is not None:
             if self.state == RaftState.LEADER:
                 if step - self.last_heartbeat_sent >= self.heartbeat_interval:
@@ -135,9 +120,7 @@ class Node:
                 if step - self.last_heartbeat_time > self.election_timeout:
                     self._start_election(step, net)
 
-    # =====================================================================
-    #  INBOX DISPATCH
-    # =====================================================================
+
     def _handle(self, m, step, net):
         t = m.type
         if t == MessageType.HELLO:
@@ -157,13 +140,11 @@ class Node:
         elif t == MessageType.HEARTBEAT_RESPONSE:
             self._on_heartbeat_response(m, step)
 
-    # ---------------------------------------------------------------------
-    #  DISTRIBUTED GROUP FORMATION  (Phase A: discovery, Phase B: self-election)
-    # ---------------------------------------------------------------------
+
     def _on_hello(self, m, net):
-        # The receiver computes the distance ITSELF from the coordinates in the
+        # The receiver computes the distance itself from the coordinates in the
         # message. Optimization: if the sender is out of range, ignore it and do
-        # NOT reply -- that saves energy on both sides.
+        # NOT reply - that saves energy on both sides.
         d = euclidean(self.x, self.y, m.x, m.y)
         if d > self.comm_range:
             return
@@ -177,11 +158,7 @@ class Node:
             self.neighbors[m.responder_id] = (m.x, m.y, m.energy)
 
     def _declare_leader(self, step, net):
-        """Self-election: my timer fired and I heard no leader -> I lead.
 
-        The group id is my own id (the founding leader's id); it stays constant
-        even after future re-elections so the group keeps a stable identity.
-        """
         self.state = RaftState.LEADER
         self.current_term = 1
         self.voted_for = self.id
@@ -206,13 +183,13 @@ class Node:
             return
 
         if self.declared_leader:
-            # Tie-break rule: I just declared but have no members yet. If I hear a
-            # STRONGER leader (higher energy, or equal energy and lower id), I step
-            # down and join it instead. Otherwise I keep my own leadership.
+            # Tie-break rule: Node just declared but have no members yet. If node hears a
+            # STRONGER leader (higher energy, or equal energy and lower id), Node steps
+            # down and join it instead. Otherwise node keep my own leadership.
             if self.accepted_members:
                 return
             # Compare announcement-time snapshots so the decision is symmetric:
-            # the other leader runs the mirror-image comparison, so EXACTLY one
+            # the other leader runs the mirror-image comparison, so exactly one
             # of us steps down (ids differ, so there is never a true tie).
             stronger = ((m.energy, -m.leader_id) > (self.announce_energy, -self.id))
             if not stronger:
@@ -251,9 +228,7 @@ class Node:
             self.events.append(
                 f"Node {self.id} accepted Node {m.joiner_id} into Group {self.group_id}")
 
-    # ---------------------------------------------------------------------
-    #  SIMPLIFIED RAFT RE-ELECTION  (only when a leader dies)
-    # ---------------------------------------------------------------------
+
     def _start_election(self, step, net):
         """A missed-heartbeat timeout fired: become CANDIDATE and gather votes."""
         was_candidate = (self.state == RaftState.CANDIDATE)
@@ -282,7 +257,7 @@ class Node:
             f"for term {self.current_term}")
         self.events.append(f"Node {self.id} voted for itself")
 
-        # Rule 8: if I am the only alive node left, I become leader automatically.
+        # If a node the only alive node left, that node become leader automatically.
         if not targets:
             self.election_member_set = {self.id}
             self._become_leader(step, net)
@@ -315,7 +290,7 @@ class Node:
             reason = "ok"
             self.voted_for = m.candidate_id
             self.current_term = m.term
-            self.last_heartbeat_time = step   # granting a vote resets our timer
+            self.last_heartbeat_time = step   # granting a vote resets timer
 
         self.group_members.add(m.candidate_id)
         net.unicast(self, m.candidate_id, VoteResponseMessage(
@@ -364,9 +339,7 @@ class Node:
             f"for term {self.current_term}")
         self._send_heartbeats(step, net)
 
-    # ---------------------------------------------------------------------
-    #  HEARTBEATS
-    # ---------------------------------------------------------------------
+
     def _send_heartbeats(self, step, net):
         self.last_heartbeat_sent = step
         self.last_heartbeat_time = step
@@ -414,7 +387,6 @@ class Node:
                     f"Node {self.id} dropped unresponsive Node {mid} "
                     f"from Group {self.group_id}")
 
-    # ---------------------------------------------------------------------
     def death_events(self):
         """Event lines to emit when this node has just died."""
         ev = [f"Node {self.id} died (energy depleted)"]

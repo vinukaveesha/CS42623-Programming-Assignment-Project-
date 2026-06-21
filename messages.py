@@ -1,13 +1,3 @@
-"""Message types and message dataclasses exchanged between nodes.
-
-Every message is delivered through the Network substrate (see simulator.py).
-A node only ever sees the messages that land in its own inbox, so a message is
-the ONLY way one node learns anything about another node.
-
-All dataclass fields have defaults so we can freely subclass `Message` without
-running into dataclass field-ordering errors.
-"""
-
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
@@ -98,10 +88,6 @@ class VoteResponseMessage(Message):
 @dataclass
 class HeartbeatMessage(Message):
     leader_id: int = -1
-    # The leader's current alive-member roster, piggy-backed on the heartbeat so
-    # followers learn who their fellow group members are WITHOUT reading any
-    # global state. When the leader dies, a follower uses this last-known roster
-    # to know who to ask for votes and how big a majority it needs.
     members: list = field(default_factory=list)
 
     def __post_init__(self):

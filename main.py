@@ -1,11 +1,3 @@
-"""Entry point: parse CLI args, wire everything together, run the main loop.
-
-Examples:
-    python main.py inputs/input1.txt
-    python main.py inputs/input1.txt --step 0.5 --range 20 --max-steps 300
-    python main.py inputs/input1.txt --no-viz --output run1.txt --seed 42
-"""
-
 import argparse
 import random
 
@@ -59,8 +51,13 @@ def main():
     if not args.no_viz:
         try:
             from visualizer import Visualizer
-            visualizer = Visualizer(args.range, args.step)
-        except Exception as e:  # matplotlib missing / no display -> fall back
+            import matplotlib
+            backend = matplotlib.get_backend().lower()
+            if backend in ("agg", "pdf", "ps", "svg", "template"):
+                visualizer = None
+            else:
+                visualizer = Visualizer(args.range, args.step, nodes)
+        except Exception as e:
             logger.log(f"[warn] visualization disabled ({e}); running headless.")
             visualizer = None
 

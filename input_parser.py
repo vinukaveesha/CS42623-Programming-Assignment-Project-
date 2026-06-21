@@ -1,11 +1,3 @@
-"""Parse the triplet input file into a list of Node objects.
-
-File format (whitespace ignored):
-    (2,3,345),(12,45,234),(35,45,533),...
-Each triplet is (x, y, initial_energy). Nodes get unique integer ids starting
-from 0 in file order.
-"""
-
 import re
 
 from node import Node

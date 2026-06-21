@@ -1,9 +1,4 @@
-"""SimulationLogger -- writes the full simulation log to a .txt file and mirrors
-it to the console.
-"""
-
 from datetime import datetime
-
 
 class SimulationLogger:
     def __init__(self, path, to_console=True):
