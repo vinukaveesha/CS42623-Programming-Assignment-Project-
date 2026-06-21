@@ -10,12 +10,12 @@ from matplotlib.patches import Circle
 from raft_state import RaftState
 from messages import MessageType
 
-# role -> (marker color, marker size)
 _ROLE_STYLE = {
-    RaftState.LEADER: ("gold", 360),
-    RaftState.CANDIDATE: ("orange", 220),
-    RaftState.FOLLOWER: ("royalblue", 170),
+    RaftState.LEADER: ("gold", 600),
+    RaftState.CANDIDATE: ("orange", 450),
+    RaftState.FOLLOWER: ("royalblue", 380),
 }
+_DEAD_SIZE = 380
 
 
 class Visualizer:
@@ -42,7 +42,7 @@ class Visualizer:
         ax.set_xlim(self._xlim)
         ax.set_ylim(self._ylim)
         ax.set_aspect("equal", adjustable="box")  
-        ax.set_autoscale_on(True)                
+        ax.set_autoscale_on(False)                
         ax.set_xlabel("x")
         ax.set_ylabel("y")
         ax.grid(True, alpha=0.25)
@@ -89,7 +89,7 @@ class Visualizer:
 
         for n in nodes:
             if not n.alive:
-                ax.scatter(n.x, n.y, c="lightgray", marker="X", s=170,
+                ax.scatter(n.x, n.y, c="lightgray", marker="X", s=_DEAD_SIZE,
                            edgecolors="dimgray", linewidths=1.0, zorder=3)
                 role = "DEAD"
             else:
@@ -99,14 +99,14 @@ class Visualizer:
                 role = n.state.value[0]  # L / C / F
 
             ax.annotate(str(n.id), (n.x, n.y), ha="center", va="center",
-                        fontsize=8, fontweight="bold", zorder=5)
+                        fontsize=9, fontweight="bold", zorder=5)
             grp = n.group_id if n.group_id is not None else "-"
-            label = f"e={n.energy} | g{grp} | {role}"
+            label = f"E={n.energy} | G{grp} | {role}"
             ax.annotate(label, (n.x, n.y), textcoords="offset points",
-                        xytext=(0, -13), ha="center", va="top", fontsize=6.5,
+                        xytext=(0, -15), ha="center", va="top", fontsize=8,
                         zorder=5,
-                        bbox=dict(boxstyle="round,pad=0.15", fc="white",
-                                  ec="gray", alpha=0.75))
+                        bbox=dict(boxstyle="round,pad=0.2", fc="white",
+                                  ec="gray", alpha=0.8))
 
         terms = sorted({g.leader.current_term for g in groups.values()
                         if g.leader is not None})
