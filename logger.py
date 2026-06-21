@@ -1,9 +1,13 @@
+import os
 from datetime import datetime
 
 class SimulationLogger:
     def __init__(self, path, to_console=True):
         self.path = path
         self.to_console = to_console
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         self._f = open(path, "w")
 
     def log(self, text):

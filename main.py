@@ -8,19 +8,19 @@ from simulator import Simulator
 
 def parse_args():
     p = argparse.ArgumentParser(
-        description="Distributed node-group simulation with simplified Raft "
-                    "re-election (single-threaded, tick-based).")
+        description="Distributed node-group simulation with Raft "
+                    "re-election.")
     p.add_argument("input_file", help="path to the triplet input file")
     p.add_argument("--step", type=float, default=1.0,
                    help="step size: real seconds paused per step (default 1.0)")
     p.add_argument("--range", type=float, default=20.0,
                    help="communication / grouping / heartbeat radius (default 20)")
-    p.add_argument("--max-steps", type=int, default=500,
-                   help="maximum simulation steps (default 500)")
-    p.add_argument("--output", type=str, default="simulation_log.txt",
-                   help="log file path (default simulation_log.txt)")
-    p.add_argument("--heartbeat-interval", type=int, default=2,
-                   help="steps between leader heartbeats (default 2)")
+    p.add_argument("--max-steps", type=int, default=2000,
+                   help="maximum simulation steps (default 2000)")
+    p.add_argument("--output", type=str, default="outputs/simulation_log.txt",
+                   help="log file path (default outputs/simulation_log.txt)")
+    p.add_argument("--heartbeat-interval", type=int, default=3,
+                   help="steps between leader heartbeats (default 3)")
     p.add_argument("--election-timeout-min", type=int, default=3,
                    help="min randomized election timeout in steps (default 3)")
     p.add_argument("--election-timeout-max", type=int, default=6,
